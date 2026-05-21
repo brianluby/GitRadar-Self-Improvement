@@ -410,9 +410,10 @@ def build_noise_patterns(thresholds):
 NOISE_ORDER = ["awesome_list", "non_code", "name_noise", "tutorial_content", "dead_repo"]
 
 
-def classify_noise(repo, thresholds):
+def classify_noise(repo, thresholds, patterns=None):
     """Returns (is_noise: bool, reason: str). Uses tuned thresholds."""
-    patterns = build_noise_patterns(thresholds)
+    if patterns is None:
+        patterns = build_noise_patterns(thresholds)
     for rule in NOISE_ORDER:
         if patterns[rule](repo):
             return True, rule
@@ -503,20 +504,9 @@ def collect(queries):
         name = t["full_name"]
         if name not in seen:
             seen.add(name)
-            all_repos.append({
-                "full_name": name,
-                "description": "",
-                "stars": 0,
-                "forks": 0,
-                "language": "",
-                "topics": [],
-                "created_at": "",
-                "pushed_at": "",
-                "open_issues": 0,
-                "license": "",
-                "html_url": f"https://github.com/{name}",
-                "source": "trending",
-            })
+            stub = extract_repo({"full_name": name, "html_url": f"https://github.com/{name}"})
+            stub["source"] = "trending"
+            all_repos.append(stub)
 
     # Save updated cache
     save_cache(seen)
@@ -534,8 +524,9 @@ def filter_repos(repos, thresholds):
     keep = []
     filtered = defaultdict(list)
 
+    patterns = build_noise_patterns(thresholds)
     for repo in repos:
-        is_noise, reason = classify_noise(repo, thresholds)
+        is_noise, reason = classify_noise(repo, thresholds, patterns)
         if is_noise:
             filtered[reason].append(repo["full_name"])
         else:
